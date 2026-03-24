@@ -1,0 +1,100 @@
+import time
+import cv2
+import requests
+import random
+import os
+from picamera2 import Picamera2
+
+
+API_KEY = ""
+API_SECRET = ""
+URL = "https://api-us.faceplusplus.com/facepp/v3/detect"
+
+
+picam2 = Picamera2()
+picam2.start()
+
+# dit zijn voorbeeld zinnen, de echte code is veel uitgebreider qua zinnen
+responses = {
+    "happiness": [
+        "Lekker bezig!",
+        "Goed zo!",
+        "Blijf zo doorgaan!"
+    ],
+    "sadness": [
+        "Kop op, het komt goed!",
+        "Je kunt dit!",
+        "Morgen is een nieuwe dag!"
+    ],
+    "anger": [
+        "Rustig ademhalen.",
+        "Alles komt goed, neem even pauze."
+    ],
+    "fear": [
+        "Je hoeft niet bang te zijn.",
+        "Ik ben hier, alles is oké."
+    ],
+    "surprise": [
+        "Dat zag je niet aankomen!",
+        "Wow, verrassend!"
+    ],
+    "neutral": [
+        "Fijne dag!",
+        "Alles chill hier 😎"
+    ]
+}
+
+last_emotion = None
+
+
+while True:
+
+    start_time = time.time()
+
+
+    frame = picam2.capture_array()
+    cv2.imwrite("foto.jpg", frame)
+
+    try:
+    
+        with open("foto.jpg", "rb") as f:
+            response = requests.post(
+                URL,
+                data={
+                    "api_key": API_KEY,
+                    "api_secret": API_SECRET,
+                    "return_attributes": "emotion"
+                },
+                files={"image_file": f}
+            )
+
+        result = response.json()
+
+        emotions = result["faces"][0]["attributes"]["emotion"]
+        emotion = max(emotions, key=emotions.get)
+
+        print("Gedetecteerde emotie:", emotion)
+
+      
+        if emotion != last_emotion:
+
+            if emotion in responses:
+                zin = random.choice(responses[emotion])
+                print("Reactie:", zin)
+
+              
+                os.system('espeak -v nl "' + zin + '"')
+
+            last_emotion = emotion
+
+        else:
+            print("Zelfde emotie, geen nieuwe reactie")
+
+    except:
+        print("Geen gezicht gedetecteerd of API fout")
+
+    print("------------------------")
+
+
+    elapsed = time.time() - start_time
+    time.sleep(max(0, 10 - elapsed))
